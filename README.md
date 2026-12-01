@@ -11,14 +11,14 @@
 
 ---
 
-Shard ran live on Ethereum mainnet in June 2026 and landed real snipes. It was then put on hold because NFT market volume dropped too low for the strategy to pay. The code is published as-is for reference and learning.
+Shard ran live on Ethereum mainnet in June 2026 and landed real snipes. It was then put on hold because NFT market volume dropped too low for the strategy to pay. The code is published as-is for reference and learning. This repo is a single commit with few automated tests. [Project history](#project-history) and [Testing](#testing) explain why.
 
 > [!CAUTION]
 > **This software spends real ETH automatically, with no confirmation prompt.** It stores private keys **in plain text**, and its smart contract is **unaudited**. You can lose some or all of the funds you give it. Read [Risks & safety](#risks--safety) first. Nothing here is financial advice.
 
 ## Contents
 
-[What it does](#what-it-does) · [The app](#the-app) · [How it works](#how-it-works) · [Design decisions](#design-decisions) · [Setup](#setup) · [Running a task](#running-a-task) · [Running on a VPS](#running-on-a-vps) · [Where everything is stored](#where-everything-is-stored) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Risks & safety](#risks--safety)
+[What it does](#what-it-does) · [The app](#the-app) · [How it works](#how-it-works) · [Design decisions](#design-decisions) · [Project history](#project-history) · [Testing](#testing) · [Setup](#setup) · [Running a task](#running-a-task) · [Running on a VPS](#running-on-a-vps) · [Where everything is stored](#where-everything-is-stored) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Risks & safety](#risks--safety)
 
 ## What it does
 
@@ -119,6 +119,29 @@ You never pay for an NFT you didn't get. A partial fill still costs the whole ti
 ### Config
 
 Settings, wallets, and tasks are small JSON files written atomically. In release builds they live next to the exe, so the whole bot is one portable folder. The deployed contract address is **deliberately hidden from the UI**, so a bad paste can't redirect your buys.
+
+## Project history
+
+I designed Shard and built it with Claude Code, and it ran on mainnet in June 2026. I worked in a private local folder and never committed along the way, so there is no development history to publish. The single commit here is a snapshot of the finished project, published in November 2026 after a cleanup pass.
+
+That pass changed code after the last live run. It removed dead code and the standalone test harnesses, replaced a built-in table of reveal selectors with a required per-task selector, and updated the HTTP client. The rest is the pipeline that ran in June 2026.
+
+## Testing
+
+`cargo test` runs the only automated tests in this repo: five unit tests for reveal decoding in [`src/mempool/mod.rs`](src/mempool/mod.rs). I tested everything else by hand against live mainnet services, one stage at a time, before the app ran unattended. Each stage had its own standalone harness:
+
+| Harness | What it checked | Funds at risk |
+|---|---|---|
+| Reveal decoder | Fetched a real reveal transaction by hash and decoded the base URI from its calldata. | None |
+| bloxroute feed | Subscribed to one wallet's pending transactions and printed each one as it arrived, with any reveal decoded. | None |
+| QuickNode webhook | Served the app's webhook routes, verified the HMAC signature, and decoded reveals from the pushed blocks. | None |
+| OpenSea listings | Fetched every listing for a collection, timed it, and printed the cheapest five. | None |
+| Scrape and ranking | Scraped a whole collection through the gateways, timed each step, ranked it, and printed a per-trait audit to explain any gap from OpenSea's ranks. | None |
+| Batched buy | Bought the three cheapest listings in a collection with one `snipe()` bundle, after a manual confirmation. | Three cheap listings plus the tip |
+
+The first five only read from mainnet. The batched buy was the first step that spent real ETH. It ran the same path a real reveal uses (many orders, one `snipe()` call, one nonce, one bundle) with the spend capped at three of the cheapest listings. After that I ran the full desktop app on a Windows 11 VPS, and the real snipes came from there.
+
+The harnesses aren't in this repo because the cleanup pass removed them. The ▶ test buttons in Settings still check every endpoint from inside the app. The Solidity contract has no automated tests in this repo and is unaudited.
 
 ## Setup
 
@@ -255,7 +278,3 @@ By running this software you accept full responsibility for what it does with yo
 - **Legal and tax.** Check the marketplace and API terms of service and your local tax rules. Shard only buys tokens their owners publicly listed, at the listed price.
 
 **No warranty.** Provided as-is, without warranty of any kind. The authors aren't liable for any loss. **Not financial advice.**
-
-## License
-
-No license: all rights reserved by the author. The Solidity contract carries an `SPDX-License-Identifier: MIT` header.
